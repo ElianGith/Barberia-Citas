@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e0e10">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Panel</title>
+  <link rel="icon" href="/logo.png">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/icons.js"></script>
+  <script src="/charts.js"></script>
+</head>
+<body>
+
+<!-- ================= LOGIN ================= -->
+<section class="login hidden" id="login">
+  <div class="login-card">
+    <div class="monogram" id="loginLogo"></div>
+    <h1 style="font-size:1.35rem">Panel del equipo</h1>
+    <p style="color:rgba(255,255,255,.55);margin:6px 0 0;font-size:.92rem">Ingresa tu PIN y toca <b style="color:var(--gold)">Entrar</b></p>
+    <div class="pin-dots" id="dots"></div>
+    <div class="login-err" id="loginErr"></div>
+    <div class="keypad" id="keypad"></div>
+  </div>
+</section>
+
+<!-- ================= APP ================= -->
+<div class="app hidden" id="app">
+  <aside class="side">
+    <div class="brand"><div class="monogram" id="sideLogo"></div><div><b id="sideShop" style="display:block;font-size:.95rem"></b><small style="color:rgba(255,255,255,.5)">Panel</small></div></div>
+    <nav id="sideNav"></nav>
+    <div class="me"><span class="avatar gold" id="sideAvatar" style="width:36px;height:36px;font-size:.8rem"></span>
+      <div style="flex:1;min-width:0"><b id="sideName" style="display:block;font-size:.88rem"></b><small id="sideRole" style="color:rgba(255,255,255,.5);font-size:.75rem"></small></div>
+      <button class="btn icon" style="background:transparent;color:rgba(255,255,255,.6)" data-logout title="Salir"></button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="who"><span class="avatar gold" id="topAvatar"></span><div><b id="topName"></b><small id="topRole"></small></div></div>
+      <button class="btn ghost sm" data-logout id="topLogout"></button>
+    </header>
+
+    <div class="content">
+
+      <!-- ===== RESUMEN (dueño) ===== -->
+      <section id="tab-resumen" class="hidden">
+        <div class="page-title">
+          <div><div class="eyebrow">Tablero</div><h1>Resumen del negocio</h1><p class="muted small" id="sRange" style="margin:4px 0 0"></p></div>
+          <div class="seg-ctl" id="sRanges" role="group" aria-label="Periodo">
+            <button data-d="7" aria-pressed="false">7 días</button><button data-d="30" aria-pressed="true">30 días</button><button data-d="90" aria-pressed="false">90 días</button>
+          </div>
+        </div>
+        <div id="sAlert"></div>
+        <div class="stat-grid" id="sStats"><div class="skeleton" style="height:130px;grid-column:1/-1"></div></div>
+        <div class="card chart-card" id="cDaily"></div>
+        <div class="grid-2">
+          <div class="card chart-card" id="cBarbers"></div>
+          <div class="card chart-card" id="cServices"></div>
+        </div>
+        <div class="grid-2 wide-left">
+          <div class="card chart-card" id="cHeat"></div>
+          <div class="card chart-card" id="cUpcoming"></div>
+        </div>
+        <div class="grid-2">
+          <div class="card chart-card" id="cOutcome"></div>
+          <div class="card chart-card" id="cClients"></div>
+        </div>
+      </section>
+
+      <!-- ===== AGENDA ===== -->
+      <section id="tab-hoy" class="hidden">
+        <div class="page-title">
+          <div><div class="eyebrow" id="dayEyebrow">Agenda</div><h1 id="dayTitle"></h1></div>
+          <div class="title-actions">
+            <button class="btn ghost sm" id="todayBtn">Hoy</button>
+            <span class="date-btn"><button class="btn ghost icon" id="calBtn" aria-label="Elegir fecha"></button><input type="date" id="datePick" tabindex="-1" aria-hidden="true"></span>
+          </div>
+        </div>
+        <div class="seg-ctl scroll hidden" id="barberSeg" role="group" aria-label="Barbero"></div>
+        <div class="week">
+          <button class="btn ghost icon" id="prevWeek" aria-label="Semana anterior"></button>
+          <div class="week-days" id="weekDays"></div>
+          <button class="btn ghost icon" id="nextWeek" aria-label="Semana siguiente"></button>
+        </div>
+        <div id="unmarked"></div>
+        <div class="kpis k4">
+          <div class="kpi"><small id="kTotalL"></small><b class="num" id="kTotal">0</b></div>
+          <div class="kpi"><small id="kPendingL"></small><b class="num" id="kPending">0</b></div>
+          <div class="kpi"><small id="kDoneL"></small><b class="num" id="kDone">0</b></div>
+          <div class="kpi dark"><small id="kMoneyL"></small><b class="num" id="kMoney">$0</b></div>
+        </div>
+        <div class="day-progress" id="dayProgress"></div>
+        <div id="agenda"></div>
+        <button class="btn ghost block" id="walkinOpen" style="margin-top:14px"></button>
+      </section>
+
+      <!-- ===== BLOQUEAR ===== -->
+      <section id="tab-bloquear" class="hidden">
+        <div class="page-title"><div><div class="eyebrow">Disponibilidad</div><h1>Bloquear horario</h1></div></div>
+        <p class="muted" style="margin:-6px 0 16px">Los clientes no podrán reservar en el horario bloqueado.</p>
+        <label class="field hidden admin-only" style="margin:0 0 14px"><span>Barbero</span><select id="bBarber"></select></label>
+        <div class="quick">
+          <button data-preset="hour"><span class="ico" data-ic="coffee"></span><b>Próxima hora</b><small>Comida, descanso o pendiente</small></button>
+          <button data-preset="rest_of_day"><span class="ico" data-ic="moon"></span><b>Resto de hoy</b><small>Cierra tu agenda por hoy</small></button>
+        </div>
+        <div class="card" style="margin-top:14px">
+          <h2>Bloqueo personalizado</h2>
+          <label class="field"><span>Día</span><input id="bDate" type="date"></label>
+          <div class="grid2">
+            <label class="field"><span>Desde</span><input id="bFrom" type="time" value="14:00"></label>
+            <label class="field"><span>Hasta</span><input id="bTo" type="time" value="15:00"></label>
+          </div>
+          <label class="field"><span>Motivo (opcional)</span><input id="bReason" maxlength="80" placeholder="Comida, trámite, médico…"></label>
+          <div class="grid2" style="margin-top:16px">
+            <button class="btn ghost" id="bFullDay">Todo el día</button>
+            <button class="btn" id="bCustom">Bloquear horas</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== GANANCIAS ===== -->
+      <section id="tab-ganancias" class="hidden">
+        <div class="page-title"><div><div class="eyebrow">Comisiones</div><h1>Ganancias</h1></div>
+          <div class="seg-ctl" id="periods" role="group" aria-label="Periodo">
+            <button data-p="day" aria-pressed="true">Hoy</button><button data-p="week" aria-pressed="false">Semana</button><button data-p="month" aria-pressed="false">Mes</button>
+          </div>
+        </div>
+        <div class="earn-total"><div><small id="eLabel"></small><b class="num" id="eTotal">$0</b></div><div style="text-align:right"><small>Servicios</small><b class="num" id="eCount" style="font-size:1.2rem;color:#fff">0</b></div></div>
+        <div class="card chart-card hidden" id="eChartCard"></div>
+        <div class="card"><div id="eRows"></div></div>
+        <p class="muted small" style="margin-top:12px" id="eNote"></p>
+      </section>
+
+      <!-- ===== CLIENTES ===== -->
+      <section id="tab-clientes" class="hidden">
+        <div class="page-title"><div><div class="eyebrow">Cartera</div><h1>Clientes</h1></div></div>
+        <div class="seg-ctl" id="cFilters" role="group" aria-label="Filtro">
+          <button data-f="" aria-pressed="true">Todos</button><button data-f="risk" aria-pressed="false">Con faltas</button><button data-f="blacklist" aria-pressed="false">Lista negra</button>
+        </div>
+        <div class="search" style="margin:12px 0"><span id="searchIc"></span><input id="cSearch" placeholder="Buscar por nombre o teléfono"></div>
+        <div class="card" id="cList"></div>
+      </section>
+
+      <!-- ===== AJUSTES ===== -->
+      <section id="tab-ajustes" class="hidden">
+        <div class="page-title"><div><div class="eyebrow">Administración</div><h1>Ajustes</h1></div></div>
+        <nav class="anchor-nav" id="setNav">
+          <a href="#setBiz">Negocio</a><a href="#setTeam">Equipo</a><a href="#setSvc">Servicios</a><a href="#setLinks">Enlaces y QR</a><a href="#setWa">WhatsApp</a>
+        </nav>
+        <div class="card biz" id="setBiz"></div>
+        <div class="grid-2">
+          <div class="card" id="setTeam">
+            <div class="card-head"><div><h2>Equipo</h2><p class="muted xs" style="margin:2px 0 0">Horarios, comisiones y acceso</p></div><button class="btn sm" id="newBarber"></button></div>
+            <div id="team"></div>
+          </div>
+          <div class="card" id="setSvc">
+            <div class="card-head"><div><h2>Servicios</h2><p class="muted xs" style="margin:2px 0 0">Lo que el cliente puede reservar</p></div><button class="btn sm" id="newService"></button></div>
+            <div id="svcList"></div>
+          </div>
+        </div>
+        <div class="card" id="setLinks">
+          <div class="card-head"><div><h2>Enlaces y códigos QR</h2><p class="muted xs" style="margin:2px 0 0">Imprímelos o compártelos para recibir reservas</p></div></div>
+          <div id="links"><div class="skeleton" style="height:120px"></div></div>
+        </div>
+        <div class="card" id="setWa">
+          <div class="card-head"><div><h2>WhatsApp este mes</h2><p class="muted xs" style="margin:2px 0 0">Mensajes enviados y costo estimado</p></div><span class="badge plain" id="provBadge"></span></div>
+          <div id="usage"><div class="skeleton" style="height:70px"></div></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <nav class="tabs" id="tabs"></nav>
+</div>
+
+<div id="sheet"></div>
+<div id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const DAYS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+const DAYS_LONG = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+const STATUS = { booked: 'Agendada', confirmed: 'Confirmada', completed: 'Atendido', no_show: 'No asistió', cancelled: 'Cancelada' };
+const TABS = [
+  { id: 'resumen', label: 'Resumen', ic: 'dashboard', admin: true },
+  { id: 'hoy', label: 'Agenda', ic: 'calendar' },
+  { id: 'bloquear', label: 'Bloquear', ic: 'lock' },
+  { id: 'ganancias', label: 'Ganancias', ic: 'wallet' },
+  { id: 'clientes', label: 'Clientes', ic: 'users', admin: true },
+  { id: 'ajustes', label: 'Ajustes', ic: 'sliders', admin: true },
+];
+let me; let day; let period = 'day'; let clientFilter = ''; let pin = ''; let agBarber = ''; let statDays = 30; let currentTab = '';
+
+const money = (n) => `${me?.currency || '$'}${Math.round(n).toLocaleString('es-MX')}`;
+const moneyC = (n) => `${me?.currency || '$'}${Charts.compact(n)}`;
+const pct = (n) => `${(n * 100).toFixed(n > 0 && n < 0.1 ? 1 : 0)}%`;
+const addDays = (d, n) => { const [y, m, dd] = d.split('-').map(Number); const x = new Date(y, m - 1, dd + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+const dObj = (d) => { const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd); };
+const shortDate = (d) => dObj(d).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }).replace('.', '');
+const dayName = (d) => { const x = dObj(d); return d === me.today ? 'Hoy' : d === addDays(me.today, -1) ? 'Ayer' : `${DAYS[x.getDay()]} ${x.getDate()}`; };
+const fmtDur = (min) => (min >= 60 ? `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}` : `${min} min`);
+const hhmm = (ts) => new Date(ts).toTimeString().slice(0, 5);
+const logoHTML = (src, name) => `<img src="${esc(src)}" alt="" onerror="this.parentNode.textContent='${esc((name || 'Barber').split(' ')[0])}'">`;
+const attr = (s) => String(s).replace(/"/g, '&quot;');
+
+async function api(url, opts = {}) {
+  const res = await fetch(url, { ...opts, headers: { 'Content-Type': 'application/json' }, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && !url.includes('login')) { showLogin(); throw new Error('Tu sesión terminó. Vuelve a entrar.'); }
+  if (!res.ok) throw new Error(data.error || 'Ocurrió un error.');
+  return data;
+}
+
+function toast(msg, kind = 'ok') {
+  const ic = { ok: 'check', err: 'alert', warn: 'alert' }[kind];
+  $('toast').innerHTML = `<div class="toast alert ${kind}">${icon(ic)}<span>${esc(msg)}</span></div>`;
+  clearTimeout(toast.h); toast.h = setTimeout(() => { $('toast').innerHTML = ''; }, kind === 'ok' ? 2600 : 7000);
+}
+const guard = (fn) => async (...a) => { try { await fn(...a); } catch (e) { toast(e.message, 'err'); } };
+
+function openSheet(title, html, onMount) {
+  $('sheet').innerHTML = `<div class="sheet-bg"><div class="sheet" role="dialog" aria-label="${esc(title)}">
+    <div class="sheet-head"><h2>${esc(title)}</h2><button class="btn ghost icon" data-close aria-label="Cerrar">${icon('x')}</button></div>${html}</div></div>`;
+  const bg = $('sheet').firstElementChild;
+  bg.onclick = (e) => { if (e.target === bg || e.target.closest('[data-close]')) closeSheet(); };
+  onMount?.($('sheet'));
+}
+const closeSheet = () => { $('sheet').innerHTML = ''; };
+
+/** Control segmentado: marca el botón elegido. */
+function segSelect(container, btn) { container.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === btn))); }
+
+// ================= LOGIN (teclado de PIN) =================
+function drawPin(err = false) {
+  const n = Math.min(8, Math.max(4, pin.length + (pin.length >= 4 ? 1 : 0)));
+  $('dots').innerHTML = Array.from({ length: n }, (_, i) => `<i class="${i < pin.length ? 'on' : ''}"></i>`).join('');
+  $('dots').classList.toggle('shake', err);
+}
+function showLogin() {
+  pin = ''; drawPin(); $('loginErr').textContent = '';
+  $('app').classList.add('hidden'); $('login').classList.remove('hidden');
+}
+$('keypad').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button class="key" data-k="${n}">${n}</button>`).join('')
+  + `<button class="key fn" data-k="del" aria-label="Borrar">${icon('backspace')}</button><button class="key" data-k="0">0</button>`
+  + `<button class="key fn" data-k="ok" style="color:var(--gold);font-weight:800">Entrar</button>`;
+async function tryLogin() {
+  if (pin.length < 4) return;
+  try {
+    await api('/api/auth/login', { method: 'POST', body: { pin } });
+    pin = ''; start();
+  } catch (e) { $('loginErr').textContent = e.message; pin = ''; drawPin(true); }
+}
+function keyPress(k) {
+  $('loginErr').textContent = '';
+  if (k === 'del') pin = pin.slice(0, -1);
+  else if (k === 'ok') return tryLogin();
+  else if (pin.length < 8) pin += k;
+  drawPin();
+}
+$('keypad').onclick = (e) => { const b = e.target.closest('[data-k]'); if (b) keyPress(b.dataset.k); };
+addEventListener('keydown', (e) => {
+  if ($('login').classList.contains('hidden')) return;
+  if (/^\d$/.test(e.key)) keyPress(e.key);
+  else if (e.key === 'Backspace') keyPress('del');
+  else if (e.key === 'Enter') keyPress('ok');
+});
+document.querySelectorAll('[data-logout]').forEach((b) => b.onclick = async () => { await api('/api/auth/logout', { method: 'POST' }); showLogin(); });
+
+// ================= NAVEGACIÓN =================
+function buildNav() {
+  const tabs = TABS.filter((t) => !t.admin || me.isAdmin);
+  const html = tabs.map((t) => `<button data-tab="${t.id}" aria-selected="false">${icon(t.ic)}<span>${t.label}</span></button>`).join('');
+  $('sideNav').innerHTML = html; $('tabs').innerHTML = html;
+  document.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => go(b.dataset.tab));
+}
+function go(tab) {
+  currentTab = tab;
+  document.querySelectorAll('[data-tab]').forEach((x) => x.setAttribute('aria-selected', String(x.dataset.tab === tab)));
+  document.querySelectorAll('section[id^=tab-]').forEach((s) => s.classList.toggle('hidden', s.id !== `tab-${tab}`));
+  scrollTo({ top: 0 });
+  ({ resumen: loadStats, hoy: loadAgenda, ganancias: loadEarnings, clientes: loadClients, ajustes: loadSettings })[tab]?.();
+}
+
+// ================= Tarjeta de gráfica (con vista de tabla) =================
+function chartCard(el, { title, sub, render, table, empty }) {
+  el.innerHTML = `<div class="card-head"><div><h2>${title}</h2>${sub ? `<p class="muted xs" style="margin:2px 0 0">${sub}</p>` : ''}</div>
+      ${table && !empty ? `<button class="btn ghost sm view-toggle" aria-pressed="false">${icon('table', 'sm')}Tabla</button>` : ''}</div>
+    <div class="cc-body">${empty ? `<div class="empty">${icon('chart')}<b>${empty}</b></div>` : ''}</div><div class="cc-table hidden">${table || ''}</div>`;
+  if (empty) return;
+  render(el.querySelector('.cc-body'));
+  const t = el.querySelector('.view-toggle');
+  if (t) t.onclick = () => {
+    const on = t.getAttribute('aria-pressed') !== 'true';
+    t.setAttribute('aria-pressed', String(on));
+    t.innerHTML = on ? `${icon('bars', 'sm')}Gráfica` : `${icon('table', 'sm')}Tabla`;
+    el.querySelector('.cc-body').classList.toggle('hidden', on);
+    el.querySelector('.cc-table').classList.toggle('hidden', !on);
+  };
+}
+
+// ================= RESUMEN =================
+function delta(cur, prev, { goodUp = true, points = false } = {}) {
+  if (!prev && !cur) return '<span class="delta flat">Sin movimiento</span>';
+  if (!prev) return '<span class="delta flat">Sin datos del periodo anterior</span>';
+  const d = points ? (cur - prev) * 100 : ((cur - prev) / prev) * 100;
+  if (Math.abs(d) < 0.5) return `<span class="delta flat">Igual que el periodo anterior</span>`;
+  const up = d > 0; const good = up === goodUp;
+  return `<span class="delta ${good ? 'good' : 'bad'}">${icon(up ? 'trendUp' : 'trendDown', 'sm')}${up ? '+' : '−'}${Math.abs(d).toFixed(points ? 1 : 0)}${points ? ' pts' : '%'}<small>vs ${statDays} días previos</small></span>`;
+}
+const stat = (label, ic, value, dlt, extra = '') => `<div class="stat"><small>${icon(ic, 'sm')}${label}</small><b>${value}</b>${dlt}${extra}</div>`;
+
+$('sRanges').onclick = (e) => { const b = e.target.closest('[data-d]'); if (!b) return; segSelect($('sRanges'), b); statDays = Number(b.dataset.d); loadStats(); };
+
+const loadStats = guard(async () => {
+  const s = await api(`/api/admin/stats?days=${statDays}`);
+  const c = s.current; const p = s.previous;
+  $('sRange').textContent = `Del ${shortDate(s.from)} al ${shortDate(s.to)} · solo cuenta lo marcado como Atendido`;
+  $('sAlert').innerHTML = s.unmarked ? `<div class="alert warn" style="margin-bottom:14px">${icon('alert')}<span><b>${s.unmarked} cita${s.unmarked === 1 ? '' : 's'} sin marcar.</b> Las ventas y comisiones pueden estar incompletas hasta que el equipo las marque como Atendido o No asistió. <a href="#" id="goUnmarked">Ir a la agenda</a></span></div>` : '';
+  $('goUnmarked')?.addEventListener('click', (e) => { e.preventDefault(); go('hoy'); });
+
+  const spark = Charts.sparkline(s.daily.map((d) => d.sales), { w: 150, h: 40 });
+  $('sStats').innerHTML = `
+    <div class="stat hero"><small>${icon('wallet', 'sm')}Ventas</small><div class="hero-row"><b>${money(c.sales)}</b>${spark}</div>${delta(c.sales, p.sales)}</div>
+    ${stat('Ganancia del negocio', 'store', money(c.profit), delta(c.profit, p.profit), '<em>Ventas menos comisiones</em>')}
+    ${stat('Servicios', 'scissors', c.services.toLocaleString('es-MX'), delta(c.services, p.services))}
+    ${stat('Ticket promedio', 'chart', money(c.avgTicket), delta(c.avgTicket, p.avgTicket))}
+    ${stat('Clientes nuevos', 'userPlus', c.newClients, delta(c.newClients, p.newClients), `<em>${c.clients} clientes atendidos</em>`)}
+    ${stat('Inasistencias', 'userX', pct(c.noShowRate), delta(c.noShowRate, p.noShowRate, { goodUp: false, points: true }), `<em>${c.noShows} falta${c.noShows === 1 ? '' : 's'}</em>`)}
+    ${stat('Comisiones', 'users', money(c.commission), delta(c.commission, p.commission), '<em>A pagar al equipo</em>')}`;
+
+  // Ventas por día
+  const many = s.daily.length > 31;
+  const rows = many ? weekly(s.daily) : s.daily.map((d) => ({ ...d, label: d.date }));
+  chartCard($('cDaily'), {
+    title: many ? 'Ventas por semana' : 'Ventas por día',
+    sub: `Total ${money(c.sales)} · el día más alto lleva su monto`,
+    empty: c.sales ? '' : 'Aún no hay ventas en este periodo',
+    render: (el) => Charts.columnChart(el, rows.map((r) => ({
+      value: r.sales,
+      short: many ? shortDate(r.date) : (s.daily.length <= 7 ? `${DAYS[dObj(r.date).getDay()]} ${dObj(r.date).getDate()}` : String(dObj(r.date).getDate())),
+      tip: `<b>${many ? `Semana del ${shortDate(r.date)}` : `${DAYS_LONG[dObj(r.date).getDay()]} ${shortDate(r.date)}`}</b><br>${money(r.sales)} · ${r.services} servicio${r.services === 1 ? '' : 's'}`,
+    })), { fmt: moneyC, mark: many ? undefined : rows.findIndex((r) => r.date === me.today) }),
+    table: Charts.dataTable([{ h: many ? 'Semana del' : 'Día', k: 'date', fmt: (v) => esc(shortDate(v)) }, { h: 'Servicios', k: 'services', num: true }, { h: 'Ventas', k: 'sales', num: true, fmt: money }], rows),
+  });
+
+  // Barberos
+  const bmax = s.barbers.filter((b) => b.sales || b.services);
+  chartCard($('cBarbers'), {
+    title: 'Ventas por barbero', sub: 'Con servicios y comisión de cada uno',
+    empty: bmax.length ? '' : 'Sin servicios en este periodo',
+    render: (el) => Charts.hbarChart(el, s.barbers.map((b) => ({
+      label: esc(b.name), value: b.sales, display: money(b.sales),
+      sub: `${b.services} servicio${b.services === 1 ? '' : 's'} · comisión ${money(b.commission)}${b.noShows ? ` · ${b.noShows} falta${b.noShows === 1 ? '' : 's'}` : ''}`,
+      tip: `<b>${esc(b.name)}</b><br>Ventas ${money(b.sales)}<br>Comisión ${money(b.commission)}<br>Ticket prom. ${money(b.services ? b.sales / b.services : 0)}`,
+    }))),
+    table: Charts.dataTable([{ h: 'Barbero', k: 'name', fmt: esc }, { h: 'Servicios', k: 'services', num: true }, { h: 'Ventas', k: 'sales', num: true, fmt: money }, { h: 'Comisión', k: 'commission', num: true, fmt: money }, { h: 'Faltas', k: 'noShows', num: true }], s.barbers),
+  });
+
+  // Servicios
+  const totalSvc = s.services.reduce((a, x) => a + x.services, 0) || 1;
+  chartCard($('cServices'), {
+    title: 'Servicios más vendidos', sub: 'Por ingresos generados',
+    empty: s.services.some((x) => x.services) ? '' : 'Sin servicios en este periodo',
+    render: (el) => Charts.hbarChart(el, s.services.map((x) => ({
+      label: esc(x.name), value: x.sales, display: money(x.sales),
+      sub: `${x.services} vendido${x.services === 1 ? '' : 's'} · ${pct(x.services / totalSvc)} del total`,
+      tip: `<b>${esc(x.name)}</b><br>${x.services} servicios<br>${money(x.sales)}`,
+    }))),
+    table: Charts.dataTable([{ h: 'Servicio', k: 'name', fmt: esc }, { h: 'Vendidos', k: 'services', num: true }, { h: 'Ventas', k: 'sales', num: true, fmt: money }], s.services),
+  });
+
+  // Mapa de calor
+  const hours = s.heat.map((h) => h.h);
+  chartCard($('cHeat'), {
+    title: 'Horas de mayor demanda', sub: 'Citas por día y hora · útil para decidir turnos y descansos',
+    empty: s.heat.length ? '' : 'Sin citas en este periodo',
+    render: (el) => Charts.heatmap(el, s.heat, { dayNames: DAYS, from: Math.min(9, ...hours), to: Math.max(19, ...hours) }),
+    table: Charts.dataTable([{ h: 'Día', k: 'wd', fmt: (v) => DAYS_LONG[v] }, { h: 'Hora', k: 'h', fmt: (v) => `${String(v).padStart(2, '0')}:00` }, { h: 'Citas', k: 'n', num: true }],
+      [...s.heat].sort((a, b) => b.n - a.n)),
+  });
+
+  // Ocupación próxima
+  chartCard($('cUpcoming'), {
+    title: 'Ocupación próximos 7 días', sub: 'Tiempo reservado sobre el horario abierto',
+    render: (el) => {
+      el.innerHTML = `<div class="occ">${s.upcoming.map((u) => `
+        <div class="occ-row" ${u.rate === null ? 'data-closed' : ''}>
+          <span class="occ-d"><b>${dayName(u.date)}</b><small>${shortDate(u.date)}</small></span>
+          <div class="occ-track">${u.rate === null ? '<span class="xs muted">Cerrado</span>' : `<i style="width:${Math.max(u.rate * 100, u.rate ? 2 : 0)}%"></i>`}</div>
+          <span class="occ-v">${u.rate === null ? '' : `<b>${pct(u.rate)}</b><small>${u.appointments} cita${u.appointments === 1 ? '' : 's'}</small>`}</span>
+        </div>`).join('')}</div>`;
+    },
+    table: Charts.dataTable([{ h: 'Día', k: 'date', fmt: (v) => dayName(v) }, { h: 'Citas', k: 'appointments', num: true }, { h: 'Ocupación', k: 'rate', num: true, fmt: (v) => (v === null ? 'Cerrado' : pct(v)) }], s.upcoming),
+  });
+
+  // Resultado de las citas
+  const parts = [
+    { label: 'Atendidas', value: c.services, color: '#2b2b30', ink: '#fff' },
+    { label: 'No asistió', value: c.noShows, color: '#dc3c3d', ink: '#fff' },
+    { label: 'Canceladas', value: c.cancelled, color: '#d9d3c7', ink: '#111113' },
+  ];
+  const book = c.services - c.walkins;
+  chartCard($('cOutcome'), {
+    title: 'Resultado de las citas', sub: 'Qué pasó con lo que se agendó',
+    empty: parts.some((x) => x.value) ? '' : 'Sin citas en este periodo',
+    render: (el) => {
+      Charts.segmented(el, parts);
+      el.insertAdjacentHTML('beforeend', `<div class="mini-stats">
+        <div><small>Reservaron en línea</small><b>${pct(c.services ? book / c.services : 0)}</b></div>
+        <div><small>Llegaron sin cita</small><b>${pct(c.services ? c.walkins / c.services : 0)}</b></div>
+        <div><small>Clientes recurrentes</small><b>${pct(c.clients ? (c.clients - c.newClients) / c.clients : 0)}</b></div></div>`);
+    },
+    table: Charts.dataTable([{ h: 'Resultado', k: 'label' }, { h: 'Citas', k: 'value', num: true }], parts),
+  });
+
+  // Mejores clientes
+  chartCard($('cClients'), {
+    title: 'Mejores clientes', sub: 'Por consumo en el periodo',
+    empty: s.topClients.length ? '' : 'Sin clientes atendidos en este periodo',
+    render: (el) => {
+      el.innerHTML = s.topClients.map((x, i) => `<div class="list-item">
+        <span class="rank">${i + 1}</span><span class="avatar">${esc(initials(x.name || '?'))}</span>
+        <div class="grow"><b>${esc(x.name || 'Sin nombre')}</b><small>${x.visits} visita${x.visits === 1 ? '' : 's'} · última ${shortDate(dateOf(x.last))}</small></div>
+        <b class="num">${money(x.spent)}</b>
+        <a class="btn ghost icon" href="https://wa.me/${x.phone}" target="_blank" rel="noopener" aria-label="WhatsApp">${icon('message', 'sm')}</a></div>`).join('');
+    },
+  });
+});
+const dateOf = (ts) => { const d = new Date(ts); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+function weekly(daily) {
+  const out = [];
+  daily.forEach((d, i) => { if (i % 7 === 0) out.push({ date: d.date, sales: 0, services: 0 }); const w = out[out.length - 1]; w.sales += d.sales; w.services += d.services; });
+  return out;
+}
+
+// ================= AGENDA =================
+function apptCard(a, { showBarber, next } = {}) {
+  const act = (s, label, ic, cls) => `<button class="btn sm ${cls}" data-id="${a.id}" data-s="${s}">${icon(ic, 'sm')}${label}</button>`;
+  const open = ['booked', 'confirmed'].includes(a.status);
+  const overdue = open && a.end_ts < Date.now();
+  let actions = '';
+  if (open) actions = act('completed', 'Atendido', 'check', 'ok') + act('no_show', 'No asistió', 'userX', 'bad')
+    + `<button class="btn sm ghost icon-only" data-id="${a.id}" data-s="cancelled" title="Cancelar cita" aria-label="Cancelar cita">${icon('x', 'sm')}</button>`;
+  else if (['completed', 'no_show'].includes(a.status)) actions = act(a.source === 'walkin' ? 'cancelled' : 'booked', 'Deshacer', 'undo', 'ghost link');
+  const flag = a.blacklisted ? '<span class="badge black">Lista negra</span>' : a.no_shows ? `<span class="badge risk">${a.no_shows} falta${a.no_shows > 1 ? 's' : ''}</span>` : '';
+  const mins = Math.round((a.start_ts - Date.now()) / 60000);
+  const nextTag = next ? `<span class="badge next">${mins <= 0 ? 'En curso' : `Siguiente · en ${fmtDur(mins)}`}</span>` : '';
+  return `<article class="appt ${a.status} ${overdue ? 'overdue' : ''} ${next ? 'is-next' : ''}">
+    <div class="t"><b>${a.time}</b><small>${a.endTime}</small></div>
+    <div class="body">
+      <div class="top"><b class="cname">${esc(a.client_name || 'Cliente')}</b>${overdue ? '<span class="badge due">Sin marcar</span>' : `<span class="badge ${a.status}">${STATUS[a.status] || a.status}</span>`}${nextTag}${flag}</div>
+      <div class="sub">
+        <span>${icon('scissors', 'sm')}${esc(a.service_name)} · <b>${money(a.price)}</b></span>
+        ${showBarber ? `<span>${icon('user', 'sm')}${esc(a.barber_name)}</span>` : ''}
+        ${a.source === 'walkin' ? `<span>${icon('userPlus', 'sm')}Sin cita</span>` : ''}
+        ${a.client_phone ? `<a class="wa-link" href="https://wa.me/${a.client_phone}" target="_blank" rel="noopener">${icon('message', 'sm')}WhatsApp</a>` : ''}
+      </div>
+      ${actions ? `<div class="actions">${actions}</div>` : ''}
+    </div>
+  </article>`;
+}
+const blockCard = (b, showBarber) => `<article class="appt block"><div class="t"><b>${b.time}</b><small>${b.endTime}</small></div>
+  <div class="body"><div class="top"><b>${icon('lock', 'sm')} ${esc(b.reason || 'Bloqueado')}</b>${showBarber ? `<span class="muted small">${esc(b.barber_name)}</span>` : ''}</div>
+  <div class="actions"><button class="btn sm ghost link" data-unblock="${b.id}">${icon('x', 'sm')}Quitar bloqueo</button></div></div></article>`;
+
+/** Lista de una persona: citas + bloqueos + huecos libres + línea de "ahora". */
+function timelineHTML(appts, blocks, { isToday, showBarber, gaps = true }) {
+  const now = Date.now();
+  const active = appts.filter((a) => a.status !== 'cancelled');
+  const next = isToday ? active.find((a) => ['booked', 'confirmed'].includes(a.status) && a.end_ts > now) : null;
+  const items = [
+    ...appts.map((a) => ({ t: a.start_ts, e: a.status === 'cancelled' ? a.start_ts : a.end_ts, html: apptCard(a, { showBarber, next: next && a.id === next.id }) })),
+    ...blocks.map((b) => ({ t: b.start_ts, e: b.end_ts, html: blockCard(b, showBarber) })),
+  ].sort((x, y) => x.t - y.t);
+  const out = []; let lastEnd = null; let nowShown = !isToday;
+  for (const it of items) {
+    if (!nowShown && it.t > now) { out.push(`<div class="now-line">Ahora · ${hhmm(now)}</div>`); nowShown = true; }
+    if (gaps && lastEnd && it.t - lastEnd >= 30 * 60000 && it.t > now) {
+      const from = Math.max(lastEnd, isToday ? now : 0);
+      if (it.t - from >= 30 * 60000) out.push(`<div class="gap">${icon('clock', 'sm')}Libre ${hhmm(from)} – ${hhmm(it.t)} · ${fmtDur(Math.round((it.t - from) / 60000))}</div>`);
+    }
+    out.push(it.html);
+    lastEnd = Math.max(lastEnd || 0, it.e);
+  }
+  if (!nowShown && items.length) out.push(`<div class="now-line">Ahora · ${hhmm(now)}</div>`);
+  return out.join('');
+}
+
+function renderBarberSeg() {
+  if (!me.isAdmin) return;
+  const opts = [{ id: 'all', name: 'Todo el equipo' }, ...me.barbers];
+  $('barberSeg').innerHTML = opts.map((b) => `<button data-b="${b.id}" aria-pressed="${String(String(b.id) === String(agBarber))}">${b.id === 'all' ? icon('users', 'sm') : `<span class="avatar xs">${esc(initials(b.name))}</span>`}${esc(b.name)}</button>`).join('');
+}
+$('barberSeg').onclick = (e) => { const b = e.target.closest('[data-b]'); if (!b) return; agBarber = b.dataset.b; segSelect($('barberSeg'), b); loadAgenda(); };
+
+const loadAgenda = guard(async () => {
+  const d = await api(`/api/panel/agenda?date=${day}&barber=${me.isAdmin ? agBarber : ''}`);
+  const isToday = d.date === me.today;
+  $('dayEyebrow').textContent = isToday ? 'Hoy' : d.date === addDays(me.today, 1) ? 'Mañana' : d.date === addDays(me.today, -1) ? 'Ayer' : 'Agenda';
+  $('dayTitle').textContent = d.label.charAt(0).toUpperCase() + d.label.slice(1);
+  $('datePick').value = d.date;
+  $('todayBtn').classList.toggle('hidden', isToday);
+  const team = me.isAdmin && agBarber === 'all';
+
+  // Tira de la semana
+  $('weekDays').innerHTML = d.week.map((w) => {
+    const x = dObj(w.date);
+    return `<button class="wd ${w.date === me.today ? 'today' : ''}" data-date="${w.date}" aria-pressed="${w.date === d.date}">
+      <small>${DAYS[x.getDay()]}</small><b>${x.getDate()}</b><em>${w.count ? `${w.count} cita${w.count === 1 ? '' : 's'}` : '—'}</em></button>`;
+  }).join('');
+
+  // Aviso de citas sin marcar
+  const pend = d.unmarked.reduce((s, u) => s + u.n, 0);
+  overdueIds = d.appointments.filter((a) => ['booked', 'confirmed'].includes(a.status) && a.end_ts < Date.now()).map((a) => a.id);
+  $('unmarked').innerHTML = pend ? `<div class="alert warn unmarked">${icon('bell')}<div><b>${pend} cita${pend === 1 ? '' : 's'} pasada${pend === 1 ? '' : 's'} sin marcar.</b> Márcalas como Atendido o No asistió para que cuenten en comisiones y faltas.
+      <div class="chips-mini">${d.unmarked.map((u) => `<button data-date="${u.date}" class="${u.date === d.date ? 'on' : ''}">${dayName(u.date)} · ${u.n}</button>`).join('')}
+      ${overdueIds.length > 1 ? `<button class="bulk" id="bulkDone">${icon('check', 'sm')}Marcar las ${overdueIds.length} de este día como atendidas</button>` : ''}</div></div></div>` : '';
+
+  // Indicadores
+  const s = d.summary;
+  $('kTotal').textContent = s.total;
+  $('kPending').textContent = s.pending;
+  $('kDone').textContent = s.completed;
+  $('kMoney').textContent = money(team ? s.sales : s.commission);
+  $('kMoneyL').innerHTML = `${icon('wallet', 'sm')}${team ? 'Ventas' : me.isAdmin ? 'Comisión' : 'Tu comisión'}`;
+  const doneRate = s.total ? s.completed / s.total : 0;
+  $('dayProgress').innerHTML = s.total ? `<div class="dp-bar"><i style="width:${doneRate * 100}%"></i></div><span>${s.completed} de ${s.total} atendidos${team ? '' : ` · ventas ${money(s.sales)}`}</span>` : '';
+
+  // Lista
+  if (!d.appointments.length && !d.blocks.length) {
+    $('agenda').innerHTML = `<div class="card"><div class="empty">${icon('calendar')}<b>Sin citas ${isToday ? 'hoy' : 'este día'}</b><span>Las reservas aparecerán aquí automáticamente.</span></div></div>`;
+    return;
+  }
+  if (team) {
+    $('agenda').innerHTML = `<div class="team-cols">${me.barbers.map((b) => {
+      const ap = d.appointments.filter((a) => a.barber_id === b.id); const bl = d.blocks.filter((x) => x.barber_id === b.id);
+      const sales = ap.filter((a) => a.status === 'completed').reduce((t, a) => t + a.price, 0);
+      const n = ap.filter((a) => a.status !== 'cancelled').length;
+      return `<div class="team-col"><div class="tc-head"><span class="avatar">${esc(initials(b.name))}</span><div><b>${esc(b.name)}</b><small>${n} cita${n === 1 ? '' : 's'} · ${money(sales)} atendido</small></div></div>
+        <div class="timeline">${ap.length || bl.length ? timelineHTML(ap, bl, { isToday, gaps: false }) : '<div class="empty small">Sin citas</div>'}</div></div>`;
+    }).join('')}</div>`;
+  } else {
+    $('agenda').innerHTML = `<div class="timeline">${timelineHTML(d.appointments, d.blocks, { isToday })}</div>`;
+  }
+});
+
+$('agenda').onclick = guard(async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.unblock) { await api(`/api/panel/blocks/${b.dataset.unblock}`, { method: 'DELETE' }); toast('Bloqueo eliminado.'); return loadAgenda(); }
+  const s = b.dataset.s; if (!s) return;
+  if (s === 'cancelled' && !confirm('¿Cancelar esta cita? Se intentará avisar al cliente por WhatsApp.')) return;
+  if (s === 'no_show' && !confirm('¿Marcar que no asistió? Cuenta como falta del cliente.')) return;
+  b.disabled = true;
+  const r = await api(`/api/panel/appointments/${b.dataset.id}/status`, { method: 'POST', body: { status: s } });
+  if (s === 'no_show' && r.blacklisted) toast(`El cliente acumula ${r.no_shows} faltas y pasó a la lista negra.`, 'warn');
+  else if (s === 'cancelled' && !r.notified) toast('Cita cancelada. No se pudo avisar por WhatsApp: escríbele tú desde el botón WhatsApp.', 'warn');
+  else toast(s === 'completed' ? 'Servicio registrado.' : 'Listo.');
+  loadAgenda();
+});
+const goDay = (d) => { day = d; loadAgenda(); };
+$('weekDays').onclick = (e) => { const b = e.target.closest('[data-date]'); if (b) goDay(b.dataset.date); };
+let overdueIds = [];
+$('unmarked').onclick = guard(async (e) => {
+  if (e.target.closest('#bulkDone')) {
+    if (!confirm(`¿Marcar ${overdueIds.length} citas como atendidas? Revisa antes que nadie haya faltado; puedes deshacer una por una.`)) return;
+    for (const id of overdueIds) await api(`/api/panel/appointments/${id}/status`, { method: 'POST', body: { status: 'completed' } });
+    toast(`${overdueIds.length} servicios registrados.`); return loadAgenda();
+  }
+  const b = e.target.closest('[data-date]'); if (b) goDay(b.dataset.date);
+});
+$('prevWeek').onclick = () => goDay(addDays(day, -7));
+$('nextWeek').onclick = () => goDay(addDays(day, 7));
+$('todayBtn').onclick = () => goDay(me.today);
+$('calBtn').onclick = () => { try { $('datePick').showPicker(); } catch { $('datePick').click(); } };
+$('datePick').onchange = () => { if ($('datePick').value) goDay($('datePick').value); };
+
+$('walkinOpen').onclick = () => openSheet('Cliente sin cita', `
+  <p class="muted small" style="margin:4px 0 0">Registra a quien llegó sin reservar para que cuente en las comisiones.</p>
+  <label class="field"><span>Servicio</span><select id="wService">${me.services.map((s) => `<option value="${s.id}">${esc(s.name)} · ${money(s.price)}</option>`).join('')}</select></label>
+  ${me.isAdmin ? `<label class="field"><span>Barbero</span><select id="wBarber">${me.barbers.map((b) => `<option value="${b.id}" ${String(b.id) === String(agBarber) ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label>` : ''}
+  <label class="field"><span>Nombre (opcional)</span><input id="wName" maxlength="60"></label>
+  <label class="field"><span>WhatsApp (opcional)</span><input id="wPhone" type="tel" inputmode="numeric"></label>
+  <button class="btn ok lg block" id="wSave" style="margin-top:18px">${icon('check')}Registrar servicio</button>`, () => {
+  $('wSave').onclick = guard(async () => {
+    await api('/api/panel/walkin', { method: 'POST', body: { serviceId: $('wService').value, barberId: $('wBarber')?.value || me.user.id, name: $('wName').value, phone: $('wPhone').value } });
+    closeSheet(); toast('Servicio registrado.'); day = me.today; loadAgenda();
+  });
+});
+
+// ================= BLOQUEAR =================
+const block = guard(async (body) => {
+  const r = await api('/api/panel/blocks', { method: 'POST', body: { ...body, barberId: $('bBarber').value || me.user.id } });
+  toast(r.warning || 'Horario bloqueado.', r.warning ? 'warn' : 'ok');
+});
+document.querySelectorAll('[data-preset]').forEach((b) => b.onclick = () => block({ preset: b.dataset.preset, reason: b.querySelector('b').textContent }));
+$('bCustom').onclick = () => block({ date: $('bDate').value, from: $('bFrom').value, to: $('bTo').value, reason: $('bReason').value });
+$('bFullDay').onclick = () => block({ preset: 'full_day', date: $('bDate').value, reason: $('bReason').value || 'Día libre' });
+
+// ================= GANANCIAS =================
+$('periods').onclick = (e) => { const b = e.target.closest('[data-p]'); if (!b) return; segSelect($('periods'), b); period = b.dataset.p; loadEarnings(); };
+const loadEarnings = guard(async () => {
+  const d = await api(`/api/panel/earnings?period=${period}&date=${me.today}`);
+  const mine = !me.isAdmin;
+  $('eLabel').textContent = `${mine ? 'Tu comisión' : 'Comisiones a pagar'} · ${d.label}`;
+  $('eTotal').textContent = money(d.totals.commission);
+  $('eCount').textContent = d.totals.services;
+  const card = $('eChartCard');
+  card.classList.toggle('hidden', period === 'day');
+  if (period !== 'day') {
+    chartCard(card, {
+      title: mine ? 'Tu comisión por día' : 'Comisiones por día', sub: d.label,
+      empty: d.totals.commission ? '' : 'Sin servicios en este periodo',
+      render: (el) => Charts.columnChart(el, d.daily.map((x) => ({
+        value: x.commission,
+        short: period === 'week' ? DAYS[dObj(x.date).getDay()] : String(dObj(x.date).getDate()),
+        tip: `<b>${DAYS_LONG[dObj(x.date).getDay()]} ${shortDate(x.date)}</b><br>Comisión ${money(x.commission)}<br>${x.services} servicio${x.services === 1 ? '' : 's'} · ventas ${money(x.sales)}`,
+      })), { height: 200, fmt: moneyC, mark: d.daily.findIndex((x) => x.date === me.today) }),
+      table: Charts.dataTable([{ h: 'Día', k: 'date', fmt: (v) => shortDate(v) }, { h: 'Servicios', k: 'services', num: true }, { h: 'Ventas', k: 'sales', num: true, fmt: money }, { h: 'Comisión', k: 'commission', num: true, fmt: money }], d.daily),
+    });
+  }
+  if (d.rows.some((r) => r.services)) {
+    Charts.hbarChart($('eRows'), d.rows.map((r) => ({
+      label: esc(r.name), value: r.commission, display: money(r.commission),
+      sub: `${r.services} servicio${r.services === 1 ? '' : 's'} · ventas ${money(r.sales)}`,
+      tip: `<b>${esc(r.name)}</b><br>Comisión ${money(r.commission)}<br>Ventas ${money(r.sales)}`,
+    })));
+  } else $('eRows').innerHTML = `<div class="empty">${icon('chart')}<b>Sin servicios en este periodo</b></div>`;
+  $('eNote').innerHTML = `Solo cuentan los servicios marcados como <b>Atendido</b>.${d.totals.noShows ? ` Inasistencias en el periodo: <b>${d.totals.noShows}</b>.` : ''}${me.isAdmin ? ` Ventas totales: <b>${money(d.totals.sales)}</b>.` : ''}`;
+});
+
+// ================= CLIENTES =================
+$('cFilters').onclick = (e) => { const b = e.target.closest('[data-f]'); if (!b) return; segSelect($('cFilters'), b); clientFilter = b.dataset.f; loadClients(); };
+let searchT; $('cSearch').oninput = () => { clearTimeout(searchT); searchT = setTimeout(loadClients, 250); };
+const loadClients = guard(async () => {
+  const list = await api(`/api/admin/clients?filter=${clientFilter}&q=${encodeURIComponent($('cSearch').value)}`);
+  $('cList').innerHTML = list.length ? list.map((c) => `
+    <div class="list-item">
+      <span class="avatar" style="${c.blacklisted ? 'background:var(--bad)' : ''}">${esc(initials(c.name || '?'))}</span>
+      <div class="grow"><b>${esc(c.name || 'Sin nombre')} ${c.blacklisted ? '<span class="badge black">Lista negra</span>' : c.no_shows ? `<span class="badge risk">${c.no_shows} falta${c.no_shows === 1 ? '' : 's'}</span>` : ''}</b>
+        <small>${c.phone ? '+' + c.phone : 'Sin teléfono'} · ${c.visits} visita${c.visits === 1 ? '' : 's'}${c.last_visit ? ` · última ${shortDate(dateOf(c.last_visit))}` : ''}</small></div>
+      ${c.phone ? `<a class="btn ghost icon" href="https://wa.me/${c.phone}" target="_blank" rel="noopener" aria-label="WhatsApp">${icon('message', 'sm')}</a>` : ''}
+      ${c.blacklisted
+        ? `<button class="btn sm ghost" data-c="${c.id}" data-act="unblock">${icon('shield', 'sm')}Desbloquear</button>`
+        : `<button class="btn sm bad" data-c="${c.id}" data-act="block">${icon('ban', 'sm')}Bloquear</button>`}
+    </div>`).join('')
+    : `<div class="empty">${icon(clientFilter === 'blacklist' ? 'shield' : 'users')}<b>${clientFilter === 'blacklist' ? 'Nadie en la lista negra' : 'Sin resultados'}</b>
+       <span>${clientFilter === 'blacklist' ? 'Los clientes con faltas repetidas aparecerán aquí.' : ''}</span></div>`;
+});
+$('cList').onclick = guard(async (e) => {
+  const b = e.target.closest('[data-c]'); if (!b) return;
+  const unblock = b.dataset.act === 'unblock';
+  if (!unblock && !confirm('¿Bloquear a este cliente? Ya no podrá reservar en línea.')) return;
+  await api(`/api/admin/clients/${b.dataset.c}`, { method: 'PUT', body: unblock ? { blacklisted: false, resetNoShows: true } : { blacklisted: true } });
+  toast(unblock ? 'Cliente desbloqueado y faltas reiniciadas.' : 'Cliente bloqueado.'); loadClients();
+});
+
+// ================= AJUSTES =================
+const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
+function weekPills(h) {
+  const o = JSON.parse(h || '{}');
+  return `<div class="wk">${WEEK_ORDER.map((d) => {
+    const w = o[d]; const t = w ? `${DAYS_LONG[d]}: ${w.map((x) => x.join('–')).join(', ')}` : `${DAYS_LONG[d]}: descansa`;
+    return `<span class="${w ? 'on' : ''}" title="${attr(t)}">${DAYS[d][0]}</span>`;
+  }).join('')}</div>`;
+}
+function hoursText(h) {
+  const o = JSON.parse(h || '{}');
+  const groups = new Map();
+  for (const d of WEEK_ORDER) if (o[d]) { const k = o[d].map((w) => w.join('–')).join(', '); groups.set(k, [...(groups.get(k) || []), DAYS[d]]); }
+  return [...groups].map(([k, ds]) => `${ds.length > 2 ? `${ds[0]}–${ds[ds.length - 1]}` : ds.join(', ')} ${k}`).join(' · ') || 'Sin horario';
+}
+const copyRow = (text) => `<div class="copy"><code>${esc(text)}</code><button class="btn ghost icon" data-copy="${attr(text)}" aria-label="Copiar">${icon('copy', 'sm')}</button></div>`;
+const fact = (ic, label, value) => `<div class="fact">${icon(ic, 'sm')}<div><small>${label}</small><b>${value}</b></div></div>`;
+
+const loadSettings = guard(async () => {
+  const [links, team, svcs, usage] = await Promise.all([api('/api/admin/links'), api('/api/admin/barbers'), api('/api/admin/services'), api('/api/admin/usage')]);
+  const sh = me.shop || {};
+
+  $('setBiz').innerHTML = `
+    <div class="biz-head">
+      <div class="monogram">${logoHTML(me.shopLogo, me.shopName)}</div>
+      <div class="grow"><h2>${esc(me.shopName)}</h2><p class="muted small" style="margin:2px 0 0">${esc(sh.tagline || '')}</p></div>
+      <a class="btn ghost sm" href="/reservar" target="_blank" rel="noopener">${icon('external', 'sm')}Ver página de reservas</a>
+    </div>
+    <div class="facts">
+      ${fact('pin', 'Dirección', sh.mapsUrl ? `<a href="${attr(sh.mapsUrl)}" target="_blank" rel="noopener">${esc(sh.address || 'Ver mapa')}</a>` : esc(sh.address || '—'))}
+      ${fact('phone', 'Teléfono de contacto', esc(sh.contactPhone || '—'))}
+      ${fact('bell', 'Recordatorio', `${sh.reminderHours || 24} h antes de la cita`)}
+      ${fact('ban', 'Lista negra', `Al acumular ${sh.noShowLimit || 2} faltas`)}
+      ${fact('calendar', 'Reservas', `Hasta ${sh.bookingDays || 14} días adelante`)}
+      ${fact('message', 'WhatsApp', { meta: 'API oficial de Meta', evolution: 'Evolution API', mock: 'Modo prueba' }[sh.provider] || sh.provider || '—')}
+    </div>
+    <p class="muted xs" style="margin:12px 0 0">${icon('info', 'sm')} Estos datos están en la configuración del servidor. Para cambiarlos, pide el ajuste a quien administra el sistema.</p>`;
+
+  $('team').innerHTML = team.map((b) => `
+    <div class="member ${b.active ? '' : 'off'}">
+      <span class="avatar ${b.role === 'admin' ? 'gold' : ''}">${esc(initials(b.name))}</span>
+      <div class="grow">
+        <b>${esc(b.name)} ${b.role === 'admin' ? '<span class="badge plain">Admin</span>' : ''} ${b.active ? '' : '<span class="badge cancelled">Inactivo</span>'}</b>
+        ${b.bookable ? `<div class="member-meta"><span class="pill">${b.commission_pct}% comisión</span>${weekPills(b.hours)}</div><small>${esc(hoursText(b.hours))}</small>` : '<small>Solo administra · no recibe citas</small>'}
+      </div>
+      <button class="btn ghost icon" data-edit="${b.id}" aria-label="Editar a ${attr(b.name)}">${icon('edit', 'sm')}</button>
+    </div>`).join('');
+  $('team').querySelectorAll('[data-edit]').forEach((x) => x.onclick = () => openBarber(team.find((b) => b.id === Number(x.dataset.edit))));
+
+  $('svcList').innerHTML = svcs.map((s) => `
+    <div class="svc-row ${s.active ? '' : 'off'}">
+      <span class="svc-ic">${icon(/barba/i.test(s.name) ? 'sparkles' : 'scissors', 'sm')}</span>
+      <div class="grow"><b>${esc(s.name)}</b><small>${icon('clock', 'sm')}${fmtDur(s.duration_min)}${s.active ? '' : ' · Oculto para clientes'}</small></div>
+      <b class="price">${money(s.price)}</b>
+      <label class="switch" title="${s.active ? 'Visible para clientes' : 'Oculto'}"><input type="checkbox" data-svis="${s.id}" ${s.active ? 'checked' : ''} aria-label="Visible para clientes"><i></i></label>
+      <button class="btn ghost icon" data-sedit="${s.id}" aria-label="Editar">${icon('edit', 'sm')}</button>
+    </div>`).join('');
+  $('svcList').querySelectorAll('[data-sedit]').forEach((x) => x.onclick = () => openService(svcs.find((v) => v.id === Number(x.dataset.sedit))));
+  $('svcList').querySelectorAll('[data-svis]').forEach((x) => x.onchange = guard(async () => {
+    await api(`/api/admin/services/${x.dataset.svis}`, { method: 'PUT', body: { active: x.checked } });
+    toast(x.checked ? 'Servicio visible para clientes.' : 'Servicio oculto.'); loadSettings(); refreshMe();
+  }));
+
+  const qrCard = (title, desc, ic, url, img, file) => `<div class="qr-card">
+      <div class="qr-top"><span class="qr-ic">${icon(ic)}</span><div><h3>${title}</h3><p class="muted xs" style="margin:2px 0 0">${desc}</p></div></div>
+      <img src="${img}" alt="Código QR: ${attr(title)}">
+      ${copyRow(url)}
+      <div class="qr-actions"><a class="btn ghost sm" href="${img}" download="${file}">${icon('download', 'sm')}Descargar QR</a><a class="btn ghost sm" href="${attr(url)}" target="_blank" rel="noopener">${icon('external', 'sm')}Probar</a></div>
+    </div>`;
+  $('links').innerHTML = `<div class="qr-grid">
+    ${links.whatsapp ? qrCard('WhatsApp', 'Para el mostrador, espejo o tarjetas', 'message', links.whatsapp, links.qrWhatsapp, 'qr-whatsapp.png')
+      : `<div class="alert warn">${icon('alert')}<span>Configura SHOP_PHONE para generar el QR de WhatsApp.</span></div>`}
+    ${qrCard('Reservas en línea', 'Pégalo en Google Maps (Perfil de Empresa) e Instagram', 'calendarPlus', links.booking, links.qrBooking, 'qr-reservas.png')}
+  </div>`;
+
+  $('provBadge').textContent = { meta: 'API oficial', evolution: 'Evolution', mock: 'Simulado' }[usage.provider] || usage.provider;
+  $('usage').innerHTML = `
+    <div class="kpis" style="margin:0">
+      <div class="kpi"><small>${icon('check', 'sm')}Gratis</small><b class="num">${usage.free}</b></div>
+      <div class="kpi"><small>${icon('wallet', 'sm')}Pagados</small><b class="num">${usage.paid}</b></div>
+      <div class="kpi dark"><small>Costo est.</small><b class="num">US$${usage.estimatedUsd.toFixed(2)}</b></div>
+    </div>
+    <p class="muted small" style="margin:12px 0 0">${usage.provider === 'evolution' ? 'Con Evolution API ningún mensaje se cobra.'
+      : usage.reminderPaid ? `Solo se pagan recordatorios a clientes que no escribieron en 24 h (≈ US$${usage.priceUsd} c/u).`
+      : '<b>Recordatorios pagados desactivados:</b> el costo de mensajes es cero.'}${usage.failed ? ` · ${usage.failed} mensaje(s) no se pudieron enviar.` : ''}</p>`;
+});
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-copy]'); if (!b) return;
+  try { await navigator.clipboard.writeText(b.dataset.copy); toast('Enlace copiado.'); } catch { toast('No se pudo copiar.', 'err'); }
+});
+$('setNav').onclick = (e) => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); document.querySelector(a.getAttribute('href')).scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+
+function openBarber(b) {
+  const hours = JSON.parse(b?.hours || '{}');
+  openSheet(b ? `Editar a ${b.name}` : 'Nuevo barbero', `
+    <label class="field"><span>Nombre</span><input id="bfName" maxlength="40" value="${esc(b?.name || '')}"></label>
+    <div class="grid2">
+      <label class="field"><span>PIN (4-8 dígitos)</span><input id="bfPin" inputmode="numeric" maxlength="8" placeholder="${b ? 'Sin cambios' : 'Obligatorio'}"></label>
+      <label class="field"><span>Comisión %</span><input id="bfComm" type="number" min="0" max="100" value="${b?.commission_pct ?? 50}"></label>
+    </div>
+    <label class="check"><input type="checkbox" id="bfBookable" ${!b || b.bookable ? 'checked' : ''}> Recibe citas en línea</label>
+    <label class="check"><input type="checkbox" id="bfActive" ${!b || b.active ? 'checked' : ''}> Activo</label>
+    <div class="sheet-sec"><h3>Horario semanal</h3><button class="btn ghost sm" id="bfCopy" type="button">Copiar lunes a todos</button></div>
+    <div id="bfHours">${WEEK_ORDER.map((d) => { const w = hours[d]?.[0]; return `
+      <div class="hours-row"><label class="check"><input type="checkbox" data-d="${d}" ${w ? 'checked' : ''}>${DAYS[d]}</label>
+      <input type="time" data-o="${d}" value="${w?.[0] || '10:00'}"><input type="time" data-c="${d}" value="${w?.[1] || '20:00'}"></div>`; }).join('')}</div>
+    <label class="field"><span>ID de Google Calendar (opcional)</span><input id="bfCal" placeholder="xxxx@group.calendar.google.com" value="${esc(b?.calendar_id || '')}"></label>
+    <button class="btn lg block" id="bfSave" style="margin-top:18px">Guardar</button>`, () => {
+    const H = $('bfHours');
+    const sync = () => H.querySelectorAll('[data-d]').forEach((c) => H.querySelectorAll(`[data-o="${c.dataset.d}"],[data-c="${c.dataset.d}"]`).forEach((i) => { i.disabled = !c.checked; }));
+    H.onchange = sync; sync();
+    $('bfCopy').onclick = () => {
+      const o = H.querySelector('[data-o="1"]').value; const c = H.querySelector('[data-c="1"]').value;
+      H.querySelectorAll('[data-d]').forEach((x) => { if (x.checked) { H.querySelector(`[data-o="${x.dataset.d}"]`).value = o; H.querySelector(`[data-c="${x.dataset.d}"]`).value = c; } });
+    };
+    $('bfSave').onclick = guard(async () => {
+      const h = {};
+      H.querySelectorAll('[data-d]').forEach((c) => {
+        const d = c.dataset.d;
+        if (c.checked) h[d] = [[H.querySelector(`[data-o="${d}"]`).value, H.querySelector(`[data-c="${d}"]`).value]];
+      });
+      if (b) { for (const d in h) if (hours[d]?.length > 1 && hours[d][0].join() === h[d][0].join()) h[d] = hours[d]; }
+      const body = { name: $('bfName').value, commission_pct: Number($('bfComm').value), calendar_id: $('bfCal').value || null,
+        bookable: $('bfBookable').checked, active: $('bfActive').checked, hours: h };
+      if ($('bfPin').value) body.pin = $('bfPin').value;
+      if (b) await api(`/api/admin/barbers/${b.id}`, { method: 'PUT', body });
+      else await api('/api/admin/barbers', { method: 'POST', body });
+      closeSheet(); toast('Guardado.'); loadSettings(); refreshMe();
+    });
+  });
+}
+
+function openService(s) {
+  openSheet(s ? 'Editar servicio' : 'Nuevo servicio', `
+    <label class="field"><span>Nombre</span><input id="svName" maxlength="40" value="${esc(s?.name || '')}" placeholder="Corte clásico"></label>
+    <div class="grid2">
+      <label class="field"><span>Duración (min)</span><input id="svMin" type="number" min="5" step="5" value="${s?.duration_min || 30}"></label>
+      <label class="field"><span>Precio</span><input id="svPrice" type="number" min="0" value="${s?.price ?? ''}"></label>
+    </div>
+    ${s ? `<label class="check"><input type="checkbox" id="svActive" ${s.active ? 'checked' : ''}> Visible para clientes</label>` : ''}
+    <button class="btn lg block" id="svSave" style="margin-top:18px">Guardar</button>`, () => {
+    $('svSave').onclick = guard(async () => {
+      const body = { name: $('svName').value, duration_min: Number($('svMin').value), price: Number($('svPrice').value) };
+      if (s) await api(`/api/admin/services/${s.id}`, { method: 'PUT', body: { ...body, active: $('svActive').checked } });
+      else await api('/api/admin/services', { method: 'POST', body });
+      closeSheet(); toast('Guardado.'); loadSettings(); refreshMe();
+    });
+  });
+}
+
+// ================= INICIO =================
+async function refreshMe() {
+  me = await api('/api/me');
+  $('bBarber').innerHTML = me.barbers.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
+  if (me.isAdmin && !agBarber) agBarber = 'all';
+  renderBarberSeg();
+}
+
+function paintStatic() {
+  $('prevWeek').innerHTML = icon('left'); $('nextWeek').innerHTML = icon('right'); $('calBtn').innerHTML = icon('calendar');
+  $('walkinOpen').innerHTML = `${icon('userPlus')}Registrar cliente sin cita`;
+  $('newBarber').innerHTML = `${icon('plus', 'sm')}Agregar`; $('newService').innerHTML = `${icon('plus', 'sm')}Agregar`;
+  $('newBarber').onclick = () => openBarber(null); $('newService').onclick = () => openService(null);
+  $('topLogout').innerHTML = `${icon('logout', 'sm')}Salir`;
+  document.querySelector('.side [data-logout]').innerHTML = icon('logout');
+  $('searchIc').innerHTML = icon('search');
+  $('kTotalL').innerHTML = `${icon('calendar', 'sm')}Citas`;
+  $('kPendingL').innerHTML = `${icon('clock', 'sm')}Por atender`;
+  $('kDoneL').innerHTML = `${icon('check', 'sm')}Atendidos`;
+  document.querySelectorAll('[data-ic]').forEach((el) => { el.innerHTML = icon(el.dataset.ic); });
+}
+
+async function start() {
+  try { await refreshMe(); } catch { return; }
+  day = me.today;
+  const role = me.isAdmin ? 'Administrador' : 'Barbero';
+  $('sideLogo').innerHTML = logoHTML(me.shopLogo, me.shopName);
+  $('sideShop').textContent = me.shopName;
+  $('sideName').textContent = $('topName').textContent = me.user.name;
+  $('sideRole').textContent = $('topRole').textContent = role;
+  $('sideAvatar').textContent = $('topAvatar').textContent = initials(me.user.name);
+  document.title = `Panel · ${me.shopName}`;
+  $('bDate').value = me.today;
+  $('barberSeg').classList.toggle('hidden', !me.isAdmin);
+  document.querySelectorAll('.admin-only').forEach((x) => x.classList.toggle('hidden', !me.isAdmin));
+  buildNav();
+  $('login').classList.add('hidden'); $('app').classList.remove('hidden');
+  const want = location.hash.slice(1);
+  go(TABS.some((t) => t.id === want && (!t.admin || me.isAdmin)) ? want : me.isAdmin ? 'resumen' : 'hoy');
+}
+
+paintStatic();
+fetch('/api/public/info').then((r) => r.json()).then((d) => { $('loginLogo').innerHTML = logoHTML(d.shop.logo, d.shop.name); }).catch(() => {});
+setInterval(() => { if (!document.hidden && me && currentTab === 'hoy' && !$('sheet').innerHTML) loadAgenda(); }, 60_000);
+start().then(() => { if (!me) showLogin(); });
+</script>
+</body>
+</html>

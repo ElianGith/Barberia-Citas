@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simulador de WhatsApp</title>
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    body { background: #e9e4dc; }
+    .phone { max-width: 420px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; background: #efeae2; }
+    .head { background: #1f5c4b; color: #fff; padding: 12px 14px; }
+    .head input { padding: 6px 8px; font-size: .9rem; border: 0; }
+    .feed { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+    .msg { max-width: 85%; padding: 8px 10px; border-radius: 10px; white-space: pre-wrap; font-size: .95rem; box-shadow: 0 1px 1px rgba(0,0,0,.08); }
+    .in { align-self: flex-end; background: #d9fdd3; }
+    .out { align-self: flex-start; background: #fff; }
+    .msg .tag { font-size: .7rem; color: #888; display: block; margin-bottom: 2px; }
+    .msg .opts { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; border-top: 1px solid #eee; padding-top: 6px; }
+    .msg .opts button, .msg .opts a { border: 0; background: none; color: #027eb5; font: inherit; font-weight: 600; cursor: pointer; padding: 4px; text-align: center; text-decoration: none; }
+    .compose { display: flex; gap: 6px; padding: 8px; background: #f0f0f0; }
+    .compose input { border-radius: 20px; }
+    .compose button { border-radius: 50%; width: 44px; height: 44px; padding: 0; flex: 0 0 auto; background: #1f5c4b; }
+    .tools { display: flex; gap: 6px; padding: 6px 8px; background: #f7f7f7; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+<div class="phone">
+  <div class="head">
+    <b>Simulador de WhatsApp</b> <span class="small" style="opacity:.8">· reglas de Meta</span>
+    <div class="small" id="usage" style="opacity:.85;margin-top:2px"></div>
+    <div class="row" style="margin-top:8px">
+      <input id="phone" value="5215512345678" aria-label="Teléfono del cliente">
+      <input id="name" value="Juan Pérez" aria-label="Nombre de perfil">
+    </div>
+  </div>
+  <div class="feed" id="feed"></div>
+  <div class="tools">
+    <button class="btn sm ghost" id="remind">⏰ Forzar recordatorio</button>
+    <button class="btn sm ghost" id="expire" title="Simula que el cliente no ha escrito en más de 24 h">⏳ Pasar 24 h</button>
+    <button class="btn sm ghost" id="clear">Otro cliente</button>
+    <a class="btn sm ghost" href="/panel" target="_blank">Abrir panel</a>
+  </div>
+  <form class="compose" id="form">
+    <input id="text" placeholder="Escribe un mensaje (ej. Hola)" autocomplete="off">
+    <button class="btn" aria-label="Enviar">➤</button>
+  </form>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (s) => esc(s).replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/_([^_\n]+)_/g, '<i>$1</i>');
+let last = '';
+
+async function send(body) {
+  await fetch('/dev/inbound', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ phone: $('phone').value, name: $('name').value, ...body }) });
+  load();
+}
+
+async function load() {
+  const list = await fetch(`/dev/messages?phone=${encodeURIComponent($('phone').value)}`).then((r) => r.json());
+  const key = JSON.stringify(list.map((m) => m.id));
+  if (key === last) return; last = key;
+  $('feed').innerHTML = list.map((m) => {
+    const p = m.payload;
+    if (m.direction === 'in') return `<div class="msg in">${p.payload && !p.text ? `<span class="tag">botón</span>${esc(p.payload)}` : fmt(p.text)}</div>`;
+    let opts = '';
+    if (p.options) opts = `<div class="opts">${p.options.map((o, i) => `<button data-p="${esc(o.id)}">${i + 1} · ${esc(o.title)}</button>`).join('')}</div>`;
+    if (p.url) opts = `<div class="opts"><a href="${esc(p.url)}" target="_blank" rel="noopener">🔗 ${esc(p.label)}</a></div>`;
+    if (!m.ok) return `<div class="msg out" style="opacity:.6;border:1px dashed #c33"><span class="tag" style="color:#c33">⚠️ NO ENVIADO · ${esc(p.error)}</span>${fmt(p.text)}</div>`;
+    const tag = p.kind === 'template' ? `<span class="tag">plantilla: ${esc(p.template)} · ${m.billable ? '<b style="color:#b0541e">💰 PAGADO</b>' : 'gratis (ventana abierta)'}</span>` : '<span class="tag">gratis</span>';
+    return `<div class="msg out">${tag}${fmt(p.text)}${opts}</div>`;
+  }).join('') || '<p class="muted small" style="text-align:center">Escribe "Hola" como si fueras un cliente.</p>';
+  $('feed').scrollTop = $('feed').scrollHeight;
+  const u = await fetch('/dev/usage').then((r) => r.json());
+  $('usage').textContent = `Total: ${u.free} gratis · ${u.paid} pagados (≈ US$${u.estimatedUsd.toFixed(2)})`;
+}
+
+$('feed').onclick = (e) => { const b = e.target.closest('[data-p]'); if (b) send({ payload: b.dataset.p }); };
+$('form').onsubmit = (e) => { e.preventDefault(); const t = $('text').value.trim(); if (!t) return; $('text').value = ''; send({ text: t }); };
+$('remind').onclick = async () => {
+  const r = await fetch('/dev/remind', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: $('phone').value }) });
+  if (!r.ok) alert((await r.json()).error); load();
+};
+$('expire').onclick = async () => {
+  await fetch('/dev/expire-window', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: $('phone').value }) });
+  alert('Listo: ahora es como si el cliente no hubiera escrito en más de 24 h. Prueba "Forzar recordatorio" para ver que se cobra.');
+};
+$('clear').onclick = () => { $('phone').value = '52155' + String(Math.floor(Math.random() * 1e8)).padStart(8, '0'); $('name').value = 'Cliente Nuevo'; last = ''; load(); };
+$('phone').onchange = load;
+setInterval(load, 2000); load();
+</script>
+</body>
+</html>

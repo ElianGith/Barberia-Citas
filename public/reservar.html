@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e0e10">
+  <title>Reserva tu cita</title>
+  <link rel="icon" href="/logo.png">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/icons.js"></script>
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-inner">
+    <div class="brand">
+      <div class="monogram" id="logo"></div>
+      <div>
+        <div class="eyebrow">Reserva en línea</div>
+        <h1 id="shopName">&nbsp;</h1>
+      </div>
+    </div>
+    <div class="meta" id="shopMeta"></div>
+  </div>
+</header>
+
+<!-- Flujo de reserva -->
+<main class="booking" id="booking">
+  <div class="steps">
+    <div id="notice"></div>
+
+    <section class="step" id="stepService">
+      <div class="step-head"><span class="step-num">1</span><h2>Elige tu servicio</h2><span class="pick" id="pickService"></span></div>
+      <div class="services" id="services">
+        <div class="skeleton" style="height:72px"></div><div class="skeleton" style="height:72px"></div>
+      </div>
+    </section>
+
+    <section class="step locked" id="stepBarber">
+      <div class="step-head"><span class="step-num">2</span><h2>¿Con quién?</h2><span class="pick" id="pickBarber"></span></div>
+      <div class="barbers" id="barbers"></div>
+    </section>
+
+    <section class="step locked" id="stepDay">
+      <div class="step-head"><span class="step-num">3</span><h2>Elige el día</h2><span class="pick" id="pickDay"></span></div>
+      <div class="days" id="days"></div>
+    </section>
+
+    <section class="step locked" id="stepTime">
+      <div class="step-head"><span class="step-num">4</span><h2>Elige la hora</h2><span class="pick" id="pickTime"></span></div>
+      <div id="times"></div>
+    </section>
+
+    <section class="step locked" id="stepData">
+      <div class="step-head"><span class="step-num">5</span><h2>Tus datos</h2></div>
+      <label class="field"><span>Nombre</span><input id="name" autocomplete="name" maxlength="60" placeholder="¿Cómo te llamas?"></label>
+      <label class="field" id="phoneBox"><span>WhatsApp (10 dígitos)</span><input id="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="461 123 4567"></label>
+      <p class="muted small" id="phoneNote" style="margin:10px 0 0">Te enviaremos la confirmación por WhatsApp.</p>
+    </section>
+
+    <div id="error" class="alert err hidden" role="alert"></div>
+  </div>
+
+  <aside class="summary">
+    <div class="card">
+      <h2 style="margin-bottom:6px">Tu cita</h2>
+      <div id="sumRows"></div>
+      <div class="sum-total"><span class="muted">Total</span><b class="num" id="sumTotal">—</b></div>
+      <button class="btn gold lg block" id="submitSide" disabled>Confirmar cita</button>
+      <p class="muted xs" style="text-align:center;margin:10px 0 0">Pagas en la barbería. Sin anticipos.</p>
+    </div>
+  </aside>
+</main>
+
+<!-- Confirmación -->
+<main class="done-wrap hidden" id="done">
+  <div class="card done-card rise">
+    <div class="check-anim" id="doneIcon"></div>
+    <h1 style="font-size:1.5rem">¡Cita agendada!</h1>
+    <p class="muted" style="margin:6px 0 0" id="doneSub">Te esperamos.</p>
+    <div class="ticket" id="ticket"></div>
+    <div id="doneChat" class="hidden">
+      <div class="alert info" style="text-align:left;margin-bottom:12px" id="doneChatText"></div>
+      <a class="btn wa lg block" id="doneChatBtn" target="_blank" rel="noopener"></a>
+    </div>
+    <a class="btn ghost block" id="gcal" target="_blank" rel="noopener" style="margin-top:10px"></a>
+  </div>
+  <p class="footer-note" id="footer"></p>
+</main>
+
+<div class="bar" id="bar">
+  <div class="bar-inner">
+    <div class="bar-info"><b id="barTitle">Elige un servicio</b><small id="barSub">Reserva en menos de un minuto</small></div>
+    <button class="btn gold" id="submit" disabled>Confirmar</button>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const token = new URLSearchParams(location.search).get('t');
+const state = { serviceId: null, barberId: 'any', date: null, time: null };
+let info;
+
+const money = (n) => `${info.shop.currency}${Number(n).toLocaleString('es-MX')}`;
+const service = () => info.services.find((s) => s.id === state.serviceId);
+const barberName = () => state.barberId === 'any' ? 'Cualquier barbero' : info.barbers.find((b) => b.id === state.barberId)?.name;
+const dayInfo = () => info.days.find((d) => d.date === state.date);
+
+async function api(url, opts) {
+  const res = await fetch(url, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Algo salió mal. Intenta de nuevo.');
+  return data;
+}
+function press(container, el) {
+  container.querySelectorAll('[aria-pressed]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+  el.setAttribute('aria-pressed', 'true');
+}
+const unlock = (id, on = true) => $(id).classList.toggle('locked', !on);
+const done = (id, on = true) => $(id).classList.toggle('done', on);
+const logoHTML = (src, name) => `<img src="${esc(src)}" alt="${esc(name)}" onerror="this.parentNode.textContent='${esc(name.split(' ')[0])}'">`;
+
+// ---------- Resumen (lateral y barra inferior) ----------
+function refresh() {
+  const s = service(); const d = dayInfo();
+  $('pickService').textContent = s ? s.name : '';
+  $('pickBarber').textContent = state.serviceId ? barberName() : '';
+  $('pickDay').textContent = d ? d.short : '';
+  $('pickTime').textContent = state.time || '';
+  done('stepService', !!s); done('stepBarber', !!s); done('stepDay', !!d); done('stepTime', !!state.time);
+  done('stepData', !!state.time && $('name').value.trim().length > 1);
+
+  const row = (ic, label, val) => `<div class="sum-row">${icon(ic)}<div><small>${label}</small><b>${val ? esc(val) : '<span class="muted">—</span>'}</b></div></div>`;
+  $('sumRows').innerHTML = row(s && /barba/i.test(s.name) ? 'sparkles' : 'scissors', 'Servicio', s && `${s.name} · ${s.duration_min} min`)
+    + row('user', 'Barbero', state.serviceId && barberName())
+    + row('calendar', 'Día', d && d.label)
+    + row('clock', 'Hora', state.time && `${state.time} h`);
+  $('sumTotal').textContent = s ? money(s.price) : '—';
+
+  const ready = s && state.date && state.time;
+  $('submit').disabled = $('submitSide').disabled = !ready;
+  const verb = info.session?.reschedule ? 'Reagendar' : 'Confirmar';
+  $('submit').textContent = verb; $('submitSide').textContent = `${verb} cita`;
+  $('barTitle').textContent = !s ? 'Elige un servicio' : ready ? `${s.name} · ${money(s.price)}` : s.name;
+  $('barSub').textContent = !s ? 'Reserva en menos de un minuto' : !state.date ? 'Ahora elige el día' : !state.time ? `${d.label} · elige la hora` : `${d.label} · ${state.time} h · ${barberName()}`;
+}
+
+// ---------- Horarios ----------
+async function loadTimes() {
+  state.time = null; refresh();
+  unlock('stepTime');
+  const box = $('times');
+  box.innerHTML = '<div class="slots">' + '<div class="skeleton" style="height:44px"></div>'.repeat(8) + '</div>';
+  try {
+    const slots = await api(`/api/public/slots?service=${state.serviceId}&barber=${state.barberId}&date=${state.date}`);
+    if (!slots.length) {
+      box.innerHTML = `<div class="empty">${icon('calendar')}<b>Sin horarios este día</b><span>Prueba otro día${state.barberId !== 'any' ? ' u otro barbero' : ''}.</span></div>`;
+      return;
+    }
+    const groups = [['Mañana', 'sun', (h) => h < 12], ['Tarde', 'sunset', (h) => h >= 12 && h < 18], ['Noche', 'moon', (h) => h >= 18]];
+    box.innerHTML = groups.map(([label, ic, test]) => {
+      const list = slots.filter((s) => test(Number(s.time.slice(0, 2))));
+      return list.length ? `<div class="slot-group"><h3>${icon(ic, 'sm')}${label}</h3><div class="slots">${
+        list.map((s) => `<button class="slot" type="button" aria-pressed="false" data-t="${s.time}">${s.time}</button>`).join('')}</div></div>` : '';
+    }).join('');
+    box.onclick = (e) => {
+      const b = e.target.closest('.slot'); if (!b) return;
+      press(box, b); state.time = b.dataset.t; unlock('stepData'); refresh();
+      if (innerWidth < 900) $('stepData').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+  } catch (e) { box.innerHTML = `<div class="empty">${icon('alert')}${esc(e.message)}</div>`; }
+}
+
+// ---------- Render inicial ----------
+function render() {
+  const sh = info.shop;
+  document.title = `Reserva tu cita · ${sh.name}`;
+  $('logo').innerHTML = logoHTML(sh.logo, sh.name);
+  $('shopName').textContent = sh.name;
+  $('shopMeta').innerHTML = [
+    sh.tagline && `<span>${icon('scissors', 'sm')}${esc(sh.tagline)}</span>`,
+    sh.address && (sh.mapsUrl ? `<a href="${esc(sh.mapsUrl)}" target="_blank" rel="noopener" style="text-decoration:none"><span>${icon('pin', 'sm')}${esc(sh.address)}</span></a>` : `<span>${icon('pin', 'sm')}${esc(sh.address)}</span>`),
+  ].filter(Boolean).join('');
+  $('footer').textContent = `${sh.name}${sh.address ? ' · ' + sh.address : ''}`;
+
+  const s = info.session;
+  if (s?.blacklisted) {
+    $('booking').innerHTML = `<div class="card" style="grid-column:1/-1"><div class="empty">${icon('ban')}<b>No es posible reservar en línea</b>
+      <span>Por inasistencias anteriores, comunícate directamente con la barbería${sh.contactPhone ? ` al <b>${esc(sh.contactPhone)}</b>` : ''}.</span></div></div>`;
+    $('bar').classList.add('hidden');
+    return;
+  }
+  if (s?.reschedule) $('notice').innerHTML = `<div class="alert info">${icon('info')}<span>Estás reagendando <b>${esc(s.reschedule.label)}</b>. Tu cita actual se mantiene hasta que confirmes la nueva.</span></div>`;
+  if (s) {
+    $('name').value = s.name || '';
+    $('phoneBox').classList.add('hidden');
+    $('phoneNote').innerHTML = `Te confirmaremos por WhatsApp al <b>${esc(s.phoneMasked)}</b>.`;
+  }
+
+  // Servicios
+  $('services').innerHTML = info.services.map((x) => `
+    <button class="svc" type="button" aria-pressed="false" data-id="${x.id}">
+      <span class="ico">${icon(/barba/i.test(x.name) ? 'sparkles' : 'scissors')}</span>
+      <span><b>${esc(x.name)}</b><span class="d">${icon('clock', 'sm')}${x.duration_min} min</span></span>
+      <span class="p num">${money(x.price)}</span>
+    </button>`).join('');
+  $('services').onclick = (e) => {
+    const b = e.target.closest('.svc'); if (!b) return;
+    press($('services'), b); state.serviceId = Number(b.dataset.id);
+    unlock('stepBarber'); unlock('stepDay');
+    if (state.date) loadTimes(); else refresh();
+  };
+
+  // Barberos
+  $('barbers').innerHTML = [{ id: 'any', name: 'Cualquiera', sub: 'El primero libre' }, ...info.barbers.map((b) => ({ ...b, sub: 'Barbero' }))].map((b) => `
+    <button class="barber" type="button" aria-pressed="${b.id === 'any'}" data-id="${b.id}">
+      <span class="avatar ${b.id === 'any' ? 'gold' : ''}">${b.id === 'any' ? icon('users', 'sm') : esc(initials(b.name))}</span>
+      <span>${esc(b.name)}</span><small>${b.sub}</small>
+    </button>`).join('');
+  $('barbers').onclick = (e) => {
+    const b = e.target.closest('.barber'); if (!b) return;
+    press($('barbers'), b); state.barberId = b.dataset.id === 'any' ? 'any' : Number(b.dataset.id);
+    if (state.date) loadTimes(); else refresh();
+  };
+
+  // Días
+  info.days.forEach((d, i) => {
+    const [wd, rest = ''] = d.label.split(', ');
+    const [num, , month = ''] = rest.split(' ');
+    d.short = i === 0 ? 'Hoy' : i === 1 ? 'Mañana' : `${wd.slice(0, 3)} ${num}`;
+    d.html = `<button class="day" type="button" aria-pressed="false" data-d="${d.date}" aria-label="${esc(d.label)}">
+      <small>${i === 0 ? 'Hoy' : i === 1 ? 'Mañ' : esc(wd.slice(0, 3))}</small><b>${esc(num)}</b><em>${esc(month.slice(0, 3))}</em></button>`;
+  });
+  $('days').innerHTML = info.days.map((d) => d.html).join('');
+  $('days').onclick = (e) => {
+    const b = e.target.closest('.day'); if (!b) return;
+    press($('days'), b); state.date = b.dataset.d; loadTimes();
+  };
+
+  $('name').oninput = refresh;
+
+  // Reagendar: preselecciona servicio y barbero
+  if (s?.reschedule) {
+    $('services').querySelector(`[data-id="${s.reschedule.serviceId}"]`)?.click();
+    $('barbers').querySelector(`[data-id="${s.reschedule.barberId}"]`)?.click();
+  }
+  refresh();
+}
+
+// ---------- Enviar ----------
+function gcalLink() {
+  const s = service(); const [h, m] = state.time.split(':').map(Number);
+  const d = state.date.replace(/-/g, '');
+  const end = h * 60 + m + s.duration_min;
+  const fmt = (mins) => `${String(Math.floor(mins / 60)).padStart(2, '0')}${String(mins % 60).padStart(2, '0')}00`;
+  const p = new URLSearchParams({
+    action: 'TEMPLATE', text: `${s.name} · ${info.shop.name}`,
+    dates: `${d}T${fmt(h * 60 + m)}/${d}T${fmt(end)}`, ctz: 'America/Mexico_City',
+    location: info.shop.address || '', details: `Barbero: ${barberName()}`,
+  });
+  return `https://calendar.google.com/calendar/render?${p}`;
+}
+
+async function submit() {
+  $('error').classList.add('hidden');
+  const btns = [$('submit'), $('submitSide')];
+  btns.forEach((b) => { b.disabled = true; b.textContent = 'Agendando…'; });
+  try {
+    const r = await api('/api/public/book', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ t: token, name: $('name').value, phone: $('phone').value, ...state }),
+    });
+    const s = service();
+    const row = (ic, label, val) => `<div class="sum-row">${icon(ic)}<div><small>${label}</small><b>${esc(val)}</b></div></div>`;
+    $('doneIcon').innerHTML = icon('check');
+    $('doneSub').textContent = `Gracias, ${$('name').value.trim().split(' ')[0]}. Te esperamos.`;
+    $('ticket').innerHTML = row('scissors', 'Servicio', `${r.service} · ${money(s.price)}`) + row('user', 'Barbero', r.barber)
+      + row('calendar', 'Día', r.date) + row('clock', 'Hora', `${r.time} h`) + (info.shop.address ? row('pin', 'Dirección', info.shop.address) : '');
+    if (r.whatsappConfirm) {
+      $('doneChatText').innerHTML = `${icon('info')}<span><b>Último paso:</b> envíanos el mensaje por WhatsApp para recibir tu confirmación y el recordatorio.</span>`;
+      $('doneChatBtn').href = r.whatsappConfirm; $('doneChatBtn').innerHTML = `${icon('message')}Recibir confirmación por WhatsApp`;
+      $('doneChat').classList.remove('hidden');
+    }
+    $('gcal').href = gcalLink(); $('gcal').innerHTML = `${icon('calendarPlus')}Agregar a mi calendario`;
+    $('booking').classList.add('hidden'); $('bar').classList.add('hidden'); $('done').classList.remove('hidden');
+    scrollTo({ top: 0, behavior: 'smooth' });
+  } catch (e) {
+    $('error').innerHTML = `${icon('alert')}<span>${esc(e.message)}</span>`; $('error').classList.remove('hidden');
+    $('error').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (/ocup|disponible/.test(e.message)) loadTimes();
+    refresh();
+  }
+}
+$('submit').onclick = submit; $('submitSide').onclick = submit;
+
+api(`/api/public/info${token ? `?t=${encodeURIComponent(token)}` : ''}`)
+  .then((d) => { info = d; render(); })
+  .catch((e) => { $('error').innerHTML = `${icon('alert')}<span>${esc(e.message)}</span>`; $('error').classList.remove('hidden'); });
+</script>
+</body>
+</html>
